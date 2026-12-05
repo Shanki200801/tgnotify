@@ -202,3 +202,14 @@ test("errors redact token in raw and encoded form", async () => {
   stub.script.push({ ok: false, error_code: 401, description: "Unauthorized for bot123:ABC" });
   await assert.rejects(tt().send({ text: "hi" }), (e) => !e.message.includes("123:ABC") && /401/.test(e.message));
 });
+
+test("constructor rejects missing or invalid secret and token", () => {
+  const ok = { token: "123:ABC", webhookSecret: "hook-secret" };
+  for (const bad of [
+    { ...ok, webhookSecret: undefined }, { ...ok, webhookSecret: "" }, { ...ok, webhookSecret: "has space" },
+    { ...ok, webhookSecret: "x".repeat(257) }, { ...ok, token: undefined }, { ...ok, token: " " },
+  ]) {
+    assert.throws(() => new TelegramTransport(bad), TransportError, JSON.stringify(bad));
+  }
+  assert.doesNotThrow(() => new TelegramTransport(ok));
+});

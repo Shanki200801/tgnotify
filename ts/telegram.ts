@@ -64,6 +64,9 @@ function safeEq(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/** Telegram's allowed charset for setWebhook secret_token. */
+const SECRET_RE = /^[A-Za-z0-9_-]{1,256}$/;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const who = (f: any) => String(f?.username || f?.first_name || f?.id || "");
 
@@ -76,8 +79,13 @@ export class TelegramTransport implements Transport {
   private readonly apiBase: string;
 
   constructor(o: TelegramOptions) {
-    this.token = String(o.token).trim();
-    this.secret = String(o.webhookSecret);
+    // Fail closed: a missing Worker secret must never become the literal "undefined".
+    if (typeof o.token !== "string" || !o.token.trim()) throw new TransportError("TelegramTransport: token is required");
+    if (typeof o.webhookSecret !== "string" || !SECRET_RE.test(o.webhookSecret)) {
+      throw new TransportError("TelegramTransport: webhookSecret must be 1-256 chars of A-Z a-z 0-9 _ -");
+    }
+    this.token = o.token.trim();
+    this.secret = o.webhookSecret;
     this.chatId = o.chatId ? String(o.chatId).trim() : undefined;
     this.apiBase = (o.apiBase || DEFAULT_API_BASE).replace(/\/+$/, "");
   }
@@ -142,7 +150,7 @@ export class TelegramTransport implements Transport {
   }
 
   async parse(req: Request): Promise<Incoming | null> {
-    if (!safeEq(req.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "", this.secret) || !this.secret) return null;
+    if (!safeEq(req.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "", this.secret)) return null;
     let u: any;
     try { u = await req.json(); } catch { return null; }
     const allowed = (chat: unknown) => !this.chatId || String(chat) === this.chatId;

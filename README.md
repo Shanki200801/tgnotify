@@ -114,7 +114,7 @@ export default {
 };
 ```
 
-Run `await tg.setWebhook("https://<worker>/")` once. These subpaths are **TypeScript only** and sit outside the Go/Python contract below. A Discord transport implementing the same `Transport` interface is planned.
+Run `await tg.setWebhook("https://<worker>/")` once. `webhookSecret` must be 1–256 chars of `A-Z a-z 0-9 _ -` (Telegram's rule). The constructor throws if it or the token is missing, so an unset Worker secret fails closed. These subpaths are **TypeScript only** and sit outside the Go/Python contract below. A Discord transport implementing the same `Transport` interface is planned.
 
 ## Recipes
 

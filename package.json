@@ -37,7 +37,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepare": "tsc -p tsconfig.json",
-    "test": "tsc -p tsconfig.json && node --test ts/test/*.test.mjs"
+    "test": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && node --test ts/test/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

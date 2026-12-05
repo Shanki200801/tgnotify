@@ -4,7 +4,8 @@
  */
 import type { Incoming } from "./core.js";
 
-export type Handler<C> = (inc: Incoming, ctx: C) => Promise<void> | void;
+/** Return values are ignored; handlers may return whatever their last call returns. */
+export type Handler<C> = (inc: Incoming, ctx: C) => unknown;
 
 export interface Router<C> {
   command(name: string, h: Handler<C>): Router<C>;
