@@ -16,10 +16,13 @@ Telegram alerts + tap-to-approve buttons, plus a one-time-code web login. **Publ
 | `ts/core.ts` | `tgnotify/core`: transport-agnostic `OutMessage` / `Incoming` / `Transport` / `TransportError` |
 | `ts/telegram.ts` | `tgnotify/telegram`: `TelegramTransport` webhook transport + `renderTelegram`. Action buttons use `a:<action>` callback data |
 | `ts/router.ts` | `tgnotify/router`: `createRouter()` command/action/text dispatch |
+| `bot/` | Go `bot` package: same messaging contract (`NewTelegram`, `NewRouter[C]`, `Render`) |
+| `python/src/tgnotify/bot.py` | Python `tgnotify.bot`: same messaging contract (`TelegramTransport`, `Router`, `render_telegram`) |
+| `docs/messaging-contract.md` | **Cross-language contract for the webhook-bot modules** (TS/Go/Python): change all or none |
 | `docs/telegram-login.md` | Login recipe: flow, security model, known gap, usage for Workers/Node/Flask, test checklist |
 | `justfile` | `just test` (go + py + ts), `just install` (CLI → `~/.local/bin`) |
 
-**Web-only rule:** `text.ts`, `core.ts`, `telegram.ts`, `router.ts` and `login.ts` use Web-standard APIs only: no `node:` imports, no `process`, never import `./index.ts`. `ts/test/websafe.test.mjs` enforces it on `dist/`. The messaging subpaths are TS-only and outside the cross-language contract.
+**Web-only rule:** `text.ts`, `core.ts`, `telegram.ts`, `router.ts` and `login.ts` use Web-standard APIs only: no `node:` imports, no `process`, never import `./index.ts`. `ts/test/websafe.test.mjs` enforces it on `dist/`. The messaging modules exist in TS, Go and Python and must follow `docs/messaging-contract.md`.
 
 **Zero runtime dependencies in every language. Keep it that way** (no supply chain is a stated security property).
 
