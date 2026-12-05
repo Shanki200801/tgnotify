@@ -83,6 +83,70 @@ answers, _ := c.Collect(ctx, id)
 - In prompt→collect mode, nothing confirms a tap until the next `collect` runs, so the buttons stay live until then. If someone taps more than once, the **latest** tap per message wins.
 - The state file is shared by every project on the machine, so always pass message ids to `collect`. Called with no ids, it takes every project's answers.
 
+## Webhook bots (Go, Python, TypeScript)
+
+For a bot that *receives* messages (commands, free text, button taps) through a Telegram webhook, use the messaging modules. They are available in all three languages and behave identically; [docs/messaging-contract.md](docs/messaging-contract.md) is the shared spec. They don't touch the config or state files. The TypeScript modules are Workers-safe (no `node:` imports). Use a **separate bot** from your CLI alerts, because Telegram allows either a webhook or `getUpdates` polling per bot, not both.
+
+| Import (TS) | What |
+|---|---|
+| `tgnotify/core` | Transport-agnostic types: `OutMessage` (title, sections, text, buttons), `Incoming` (text / command / action), `Transport`, `TransportError` |
+| `tgnotify/telegram` | `TelegramTransport`: `send`, `edit`, `parse` (verifies the webhook secret, locks to one chat), `ack`, `setWebhook`, `setCommands`. Also `renderTelegram` |
+| `tgnotify/router` | `createRouter()`: `.command()`, `.action(prefix)` (longest prefix wins), `.text()`, `.fallback()`, `.handle()` |
+
+```ts
+import { TelegramTransport } from "tgnotify/telegram";
+import { createRouter } from "tgnotify/router";
+
+export default {
+  async fetch(req: Request, env: Env) {
+    const tg = new TelegramTransport({ token: env.BOT_TOKEN, webhookSecret: env.HOOK_SECRET, chatId: env.CHAT_ID });
+    const router = createRouter()
+      .command("ping", () => tg.send({ text: "pong" }))
+      .action("b12:", async (inc) => { await tg.ack(inc, "Logged"); })
+      .text((inc) => tg.send({
+        title: "Saved", sections: [{ heading: "Ideas", lines: [inc.kind === "text" ? inc.text : ""] }],
+        buttons: [[{ label: "Took B12", action: "b12:take" }]],
+      }));
+    const inc = await tg.parse(req);          // null = bad secret, other chat, or an update we ignore
+    if (inc) await router.handle(inc, {});
+    return new Response("ok");
+  },
+};
+```
+
+**Go** (`github.com/shanki200801/tgnotify/bot`, any `net/http` server):
+
+```go
+tg, err := bot.NewTelegram(bot.TelegramOptions{Token: os.Getenv("BOT_TOKEN"), WebhookSecret: os.Getenv("HOOK_SECRET"), ChatID: os.Getenv("CHAT_ID")})
+if err != nil { log.Fatal(err) } // fails closed on a missing token or secret
+router := bot.NewRouter[struct{}]().
+	Command("ping", func(ctx context.Context, inc *bot.Incoming, _ struct{}) error {
+		_, err := tg.Send(ctx, bot.OutMessage{Text: "pong"}, "")
+		return err
+	})
+http.HandleFunc("/tg", func(w http.ResponseWriter, r *http.Request) {
+	if inc, _ := tg.Parse(r); inc != nil { router.Handle(r.Context(), inc, struct{}{}) }
+})
+```
+
+**Python** (`tgnotify.bot`, any framework; `parse` takes headers + raw body):
+
+```python
+from tgnotify.bot import OutMessage, Router, TelegramTransport
+tg = TelegramTransport(os.environ["BOT_TOKEN"], os.environ["HOOK_SECRET"], chat_id=os.environ["CHAT_ID"])
+router = Router().command("ping", lambda inc, ctx: tg.send(OutMessage(text="pong")))
+
+@app.post("/tg")                      # Flask shown; anything that gives headers + body works
+def hook():
+    inc = tg.parse(request.headers, request.get_data())
+    if inc: router.handle(inc)
+    return "ok"
+```
+
+Language notes: Python names the sender field `from_` (keyword) and uses `ack_id`; Go returns errors instead of throwing and panics on a duplicate command registration.
+
+Run `setWebhook` once (`tg.setWebhook(url)` / `tg.SetWebhook(ctx, url)` / `tg.set_webhook(url)`). `webhookSecret` must be 1–256 chars of `A-Z a-z 0-9 _ -` (Telegram's rule). The constructor throws if it or the token is missing, so an unset Worker secret fails closed. A Discord transport implementing the same `Transport` interface is planned.
+
 ## Recipes
 
 - **[Telegram one-time-code login](docs/telegram-login.md):** protect a personal web app with a code sent to your Telegram. Ships as a toolkit: `tgnotify/login` (TypeScript, Node 19+ and Cloudflare Workers) and `tgnotify.login` (Python, stdlib only). Covers the security model, usage for Workers, Node, Flask and a test checklist. Go is not covered.
@@ -96,7 +160,7 @@ answers, _ := c.Collect(ctx, id)
 | Answer | `{message_id, nonce, index, choice, user, at}` |
 | API base | `TGNOTIFY_API_BASE` (tests point this at a local stub) |
 | Messages | HTML parse mode, text escaped unless `html`. Level icons: ℹ️ ✅ ⚠️ 🚨. Split at 4000 chars on newlines, never inside an entity. Buttons go on the last chunk. Link previews off. |
-| Callback data | `tg:<8-hex nonce>:<option index>` (≤64 bytes); `tg:done` marks an answered prompt |
+| Callback data | `tg:<8-hex nonce>:<option index>` (≤64 bytes); `tg:done` marks an answered prompt. Webhook bots use `a:<action>` instead, so the two schemes never collide |
 | Errors | 429 → wait `retry_after` and retry (3×). 409 → conflict error. The token is redacted from every error |
 
 ## Security

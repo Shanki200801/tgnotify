@@ -12,8 +12,17 @@ Telegram alerts + tap-to-approve buttons, plus a one-time-code web login. **Publ
 | `python/src/tgnotify/login.py` | `tgnotify.login`: Telegram one-time-code login (framework-agnostic `Login`, `MemoryStore`, `MemoryLimiter`) |
 | `ts/index.ts` | TS/Node lib (Node ≥18) → `dist/` via `tsc` on `prepare` |
 | `ts/login.ts` | `tgnotify/login` export: `createLogin`, `memoryStore`, `memoryLimiter`, `kvStore`, `cfRateLimiter`, `guard()`. Web-standard APIs only; must **not** import `./index.ts` (keeps Workers bundles free of `node:` imports) |
+| `ts/text.ts` | `escapeHtml`, `splitText`, `MAX_TEXT`: pure helpers shared by `index.ts` and the Web-only modules |
+| `ts/core.ts` | `tgnotify/core`: transport-agnostic `OutMessage` / `Incoming` / `Transport` / `TransportError` |
+| `ts/telegram.ts` | `tgnotify/telegram`: `TelegramTransport` webhook transport + `renderTelegram`. Action buttons use `a:<action>` callback data |
+| `ts/router.ts` | `tgnotify/router`: `createRouter()` command/action/text dispatch |
+| `bot/` | Go `bot` package: same messaging contract (`NewTelegram`, `NewRouter[C]`, `Render`) |
+| `python/src/tgnotify/bot.py` | Python `tgnotify.bot`: same messaging contract (`TelegramTransport`, `Router`, `render_telegram`) |
+| `docs/messaging-contract.md` | **Cross-language contract for the webhook-bot modules** (TS/Go/Python): change all or none |
 | `docs/telegram-login.md` | Login recipe: flow, security model, known gap, usage for Workers/Node/Flask, test checklist |
 | `justfile` | `just test` (go + py + ts), `just install` (CLI → `~/.local/bin`) |
+
+**Web-only rule:** `text.ts`, `core.ts`, `telegram.ts`, `router.ts` and `login.ts` use Web-standard APIs only: no `node:` imports, no `process`, never import `./index.ts`. `ts/test/websafe.test.mjs` enforces it on `dist/`. The messaging modules exist in TS, Go and Python and must follow `docs/messaging-contract.md`.
 
 **Zero runtime dependencies in every language. Keep it that way** (no supply chain is a stated security property).
 
@@ -32,12 +41,13 @@ Telegram alerts + tap-to-approve buttons, plus a one-time-code web login. **Publ
 
 ## Releases & consumers
 
-- Tags: `v0.1.0`, `v0.1.1`. **The login toolkit (PR #1, merged into main as 13fe8a7) is not tagged yet** — cut `v0.2.0` (bump `package.json` + `python/pyproject.toml`) before consumers pin it.
+- Tags: `v0.1.0`, `v0.1.1`. `v0.2.0` (versions already bumped) = login toolkit + messaging subpaths; tag it on `main` after the messaging PR merges.
+- Consumer: `daybot` (public, Workers) uses `tgnotify/core`, `tgnotify/telegram`, `tgnotify/router` via `github:Shanki200801/tgnotify#v0.2.0`.
 - Consumer: private `job-hunt` repo pins Python `tgnotify` at `rev = "v0.1.1"` (`[tool.uv.sources]`, `subdirectory = "python"`). Its Worker (`web/src/worker.ts`) has its own older login copy with the KV attempt-count race; migrating it to `tgnotify/login` is an open item there.
 
 ## Rules
 
 - Security matters here (public repo, handles bot tokens). Never commit or print tokens/chat ids; never paste them into tests or docs (use obvious fakes like `123:ABC`).
-- Commits use the GitHub noreply identity (configured). End commit messages with the Co-Authored-By line the harness gives. Use PRs for non-trivial changes.
+- Commits use the GitHub noreply identity (configured). No `Co-Authored-By` / `Claude-Session` trailers (owner decision, 2026-12-06). Use PRs for non-trivial changes.
 - WSL git 2.34 rejects `~/.gitconfig`'s `merge.conflictstyle=zdiff3` on switch/pull/merge (even with `-c`). Workaround: `grep -vi conflictstyle ~/.gitconfig > $SCRATCH/gitconfig; GIT_CONFIG_GLOBAL=$SCRATCH/gitconfig git ...`.
 - Keep README's Contract table and `docs/telegram-login.md` in sync with code changes.

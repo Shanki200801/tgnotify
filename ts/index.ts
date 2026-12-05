@@ -10,9 +10,11 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { MAX_TEXT, escapeHtml, splitText } from "./text.js";
+
+export { escapeHtml, splitText } from "./text.js";
 
 export const DEFAULT_API_BASE = "https://api.telegram.org";
-const MAX_TEXT = 4000;
 const MAX_CAPTION = 1000;
 const CB_PREFIX = "tg:";
 const LEVEL_ICON: Record<string, string> = {
@@ -81,9 +83,6 @@ export function saveConfig(token: string, chatId: string | number): string {
 
 // ---- formatting -----------------------------------------------------------
 
-export const escapeHtml = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
 export function formatMessage(text: string, o: SendOptions = {}): string {
   const icon = LEVEL_ICON[(o.level || "").toLowerCase()];
   let head = icon ? icon + " " : "";
@@ -91,23 +90,6 @@ export function formatMessage(text: string, o: SendOptions = {}): string {
   const body = o.html ? text : escapeHtml(text);
   if (!head) return body;
   return body ? `${head}\n${body}` : head.trim();
-}
-
-export function splitText(s: string, limit = MAX_TEXT): string[] {
-  const out: string[] = [];
-  let r = Array.from(s);
-  while (r.length > limit) {
-    let cut = limit;
-    for (let i = limit; i > limit / 2; i--) if (r[i - 1] === "\n") { cut = i; break; }
-    for (let i = cut - 1; i >= 0 && i > cut - 6; i--) {
-      if (r[i] === ";") break;
-      if (r[i] === "&") { cut = i; break; }
-    }
-    out.push(r.slice(0, cut).join(""));
-    r = r.slice(cut);
-  }
-  if (r.length || !out.length) out.push(r.join(""));
-  return out;
 }
 
 function toRows(b: SendOptions["buttons"]): Button[][] {
