@@ -1,7 +1,7 @@
 {
   "name": "tgnotify",
-  "version": "0.1.1",
-  "description": "Telegram alerts and button approvals for any project. Zero runtime dependencies.",
+  "version": "0.2.0",
+  "description": "Telegram alerts, button approvals and Workers-safe webhook bots for any project. Zero runtime dependencies.",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",
@@ -14,10 +14,26 @@
     "./login": {
       "types": "./dist/login.d.ts",
       "default": "./dist/login.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "default": "./dist/core.js"
+    },
+    "./telegram": {
+      "types": "./dist/telegram.d.ts",
+      "default": "./dist/telegram.js"
+    },
+    "./router": {
+      "types": "./dist/router.d.ts",
+      "default": "./dist/router.js"
     }
   },
-  "files": ["dist"],
-  "engines": { "node": ">=18" },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepare": "tsc -p tsconfig.json",

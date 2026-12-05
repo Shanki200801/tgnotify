@@ -83,6 +83,39 @@ answers, _ := c.Collect(ctx, id)
 - In prompt→collect mode, nothing confirms a tap until the next `collect` runs, so the buttons stay live until then. If someone taps more than once, the **latest** tap per message wins.
 - The state file is shared by every project on the machine, so always pass message ids to `collect`. Called with no ids, it takes every project's answers.
 
+## Webhook bots (TypeScript, Workers-safe)
+
+For a bot that *receives* messages (commands, free text, button taps) on Cloudflare Workers or any Web-standard runtime, use the messaging subpaths. They have no `node:` imports and don't touch the config or state files. Use a **separate bot** from your CLI alerts, because Telegram allows either a webhook or `getUpdates` polling per bot, not both.
+
+| Import | What |
+|---|---|
+| `tgnotify/core` | Transport-agnostic types: `OutMessage` (title, sections, text, buttons), `Incoming` (text / command / action), `Transport`, `TransportError` |
+| `tgnotify/telegram` | `TelegramTransport`: `send`, `edit`, `parse` (verifies the webhook secret, locks to one chat), `ack`, `setWebhook`, `setCommands`. Also `renderTelegram` |
+| `tgnotify/router` | `createRouter()`: `.command()`, `.action(prefix)` (longest prefix wins), `.text()`, `.fallback()`, `.handle()` |
+
+```ts
+import { TelegramTransport } from "tgnotify/telegram";
+import { createRouter } from "tgnotify/router";
+
+export default {
+  async fetch(req: Request, env: Env) {
+    const tg = new TelegramTransport({ token: env.BOT_TOKEN, webhookSecret: env.HOOK_SECRET, chatId: env.CHAT_ID });
+    const router = createRouter()
+      .command("ping", () => tg.send({ text: "pong" }))
+      .action("b12:", async (inc) => { await tg.ack(inc, "Logged"); })
+      .text((inc) => tg.send({
+        title: "Saved", sections: [{ heading: "Ideas", lines: [inc.kind === "text" ? inc.text : ""] }],
+        buttons: [[{ label: "Took B12", action: "b12:take" }]],
+      }));
+    const inc = await tg.parse(req);          // null = bad secret, other chat, or an update we ignore
+    if (inc) await router.handle(inc, {});
+    return new Response("ok");
+  },
+};
+```
+
+Run `await tg.setWebhook("https://<worker>/")` once. These subpaths are **TypeScript only** and sit outside the Go/Python contract below. A Discord transport implementing the same `Transport` interface is planned.
+
 ## Recipes
 
 - **[Telegram one-time-code login](docs/telegram-login.md):** protect a personal web app with a code sent to your Telegram. Ships as a toolkit: `tgnotify/login` (TypeScript, Node 19+ and Cloudflare Workers) and `tgnotify.login` (Python, stdlib only). Covers the security model, usage for Workers, Node, Flask and a test checklist. Go is not covered.
@@ -96,7 +129,7 @@ answers, _ := c.Collect(ctx, id)
 | Answer | `{message_id, nonce, index, choice, user, at}` |
 | API base | `TGNOTIFY_API_BASE` (tests point this at a local stub) |
 | Messages | HTML parse mode, text escaped unless `html`. Level icons: ℹ️ ✅ ⚠️ 🚨. Split at 4000 chars on newlines, never inside an entity. Buttons go on the last chunk. Link previews off. |
-| Callback data | `tg:<8-hex nonce>:<option index>` (≤64 bytes); `tg:done` marks an answered prompt |
+| Callback data | `tg:<8-hex nonce>:<option index>` (≤64 bytes); `tg:done` marks an answered prompt. Webhook bots (TS only) use `a:<action>` instead, so the two schemes never collide |
 | Errors | 429 → wait `retry_after` and retry (3×). 409 → conflict error. The token is redacted from every error |
 
 ## Security
