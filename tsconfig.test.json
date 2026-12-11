@@ -1,5 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "noEmit": true, "rootDir": "." },
+  "compilerOptions": {
+    "types": ["node"], "noEmit": true, "rootDir": "." },
   "include": ["ts/*.ts", "ts/test/types/*.ts"]
 }
