@@ -40,7 +40,7 @@
     "test": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && node --test ts/test/*.test.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
-    "typescript": "^5.6.0"
+    "@types/node": "^24",
+    "typescript": "^7.0.2"
   }
 }

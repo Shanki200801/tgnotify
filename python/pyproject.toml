@@ -2,7 +2,7 @@
 name = "tgnotify"
 version = "0.2.0"
 description = "Telegram alerts and button approvals for any project. Zero dependencies."
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = []
 
